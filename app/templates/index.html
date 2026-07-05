@@ -4,15 +4,17 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Factorio Simulator — Universal Item Recycling</title>
+    <title>Factorio Item Recycling Simulator</title>
     <meta name="description" content="Stochastic and deterministic Factorio recycling loops simulator." />
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}" />
     <style>
         /* Custom UI overlays matching the Factorio design system */
         .app-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 16px;
+            align-items: start;
         }
 
         @media (max-width: 1000px) {
@@ -25,7 +27,7 @@
         .tab-btn {
             background-color: #312c29;
             border: 2px solid #2e2623;
-            box-shadow: inset 0 0 3px rgba(0,0,0,0.6);
+            box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.6);
             color: #ffe6c0;
             padding: 6px 12px;
             cursor: pointer;
@@ -62,7 +64,7 @@
         .item-btn {
             background-color: #3b302c;
             border: 2px solid #2e2623;
-            box-shadow: inset 0 0 4px rgba(0,0,0,0.5);
+            box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.5);
             padding: 4px;
             cursor: pointer;
             display: flex;
@@ -193,7 +195,7 @@
             bottom: 28px;
             left: 50%;
             transform: translateX(-50%);
-            background-color: rgba(0,0,0,0.8);
+            background-color: rgba(0, 0, 0, 0.8);
             color: #fff;
             padding: 2px 6px;
             border-radius: 3px;
@@ -212,17 +214,45 @@
             vertical-align: middle;
         }
 
-        .color-normal { background-color: #7f7f7f; }
-        .color-uncommon { background-color: #2ebc3c; }
-        .color-rare { background-color: #2b7dc6; }
-        .color-epic { background-color: #922bc6; }
-        .color-legendary { background-color: #e67e22; }
+        .color-normal {
+            background-color: #7f7f7f;
+        }
 
-        .text-normal { color: #b0b0b0; }
-        .text-uncommon { color: #5eb663; }
-        .text-rare { color: #7dcaed; }
-        .text-epic { color: #b786ef; }
-        .text-legendary { color: #ffb45a; }
+        .color-uncommon {
+            background-color: #2ebc3c;
+        }
+
+        .color-rare {
+            background-color: #2b7dc6;
+        }
+
+        .color-epic {
+            background-color: #922bc6;
+        }
+
+        .color-legendary {
+            background-color: #e67e22;
+        }
+
+        .text-normal {
+            color: #b0b0b0;
+        }
+
+        .text-uncommon {
+            color: #5eb663;
+        }
+
+        .text-rare {
+            color: #7dcaed;
+        }
+
+        .text-epic {
+            color: #b786ef;
+        }
+
+        .text-legendary {
+            color: #ffb45a;
+        }
 
         /* Loader overlay */
         .loader-overlay {
@@ -250,8 +280,13 @@
         }
 
         @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
         }
 
         /* Modules configuration layouts */
@@ -304,10 +339,11 @@
 
     <div class="container">
         <div class="container-inner">
-            <h1 class="ml8 mr8" style="position: relative; font-size: 28px; margin-bottom: 24px;">Factorio Recycling Simulator</h1>
-            
+            <h1 class="ml8 mr8" style="position: relative; font-size: 28px; margin-bottom: 24px;">Factorio Recycling
+                Simulator</h1>
+
             <div class="app-grid">
-                
+
                 <!-- Left panel: Item selection -->
                 <div class="panel flex-column pb0 overflow-unset" style="margin-top: 0; position: relative;">
                     <div id="items-loading" class="loader-overlay">
@@ -318,11 +354,13 @@
                     <h3 class="mb12">Select Item to Recycle</h3>
                     <div class="search-container">
                         <span class="search-icon">🔍</span>
-                        <input type="text" id="item-search" class="search-input" placeholder="Search items..." autocomplete="off">
+                        <input type="text" id="item-search" class="search-input" placeholder="Search items..."
+                            autocomplete="off">
                     </div>
 
                     <!-- Category Tabs -->
-                    <div class="tabs flex flex-wrap" style="gap: 4px; border-bottom: 2px solid #231815; padding-bottom: 8px; margin-bottom: 12px;">
+                    <div class="tabs flex flex-wrap"
+                        style="gap: 4px; border-bottom: 2px solid #231815; padding-bottom: 8px; margin-bottom: 12px;">
                         <button class="tab-btn active" data-group="all">All</button>
                         <button class="tab-btn" data-group="logistics">Logistics</button>
                         <button class="tab-btn" data-group="production">Production</button>
@@ -336,14 +374,18 @@
                         <!-- Clickable items grid populated by JS -->
                     </div>
 
-                    <div id="selected-item-card" class="panel-inset" style="display: none; background-color: #28201d; margin-top: 0;">
+                    <div id="selected-item-card" class="panel-inset"
+                        style="display: none; background-color: #28201d; margin-top: 0;">
                         <div class="flex flex-items-center mb12">
-                            <div id="selected-item-icon-wrapper" class="item-icon-wrapper mr12" style="width: 64px; height: 64px;">
+                            <div id="selected-item-icon-wrapper" class="item-icon-wrapper mr12"
+                                style="width: 64px; height: 64px;">
                                 <!-- Item icon -->
                             </div>
                             <div>
-                                <h2 id="selected-item-name" class="mb0" style="font-size: 20px; color: #ffe6c0;">Select an Item</h2>
-                                <span id="selected-item-type" class="nickname" style="margin-left: 0; font-size: 12px; color: #999;">Crafted Item</span>
+                                <h2 id="selected-item-name" class="mb0" style="font-size: 20px; color: #ffe6c0;">Select
+                                    an Item</h2>
+                                <span id="selected-item-type" class="nickname"
+                                    style="margin-left: 0; font-size: 12px; color: #999;">Crafted Item</span>
                             </div>
                         </div>
 
@@ -367,24 +409,34 @@
                 <div class="panel flex-column pb0 overflow-unset" style="margin-top: 0; position: relative;">
                     <div id="sim-running" class="loader-overlay" style="display: none;">
                         <div class="spinner"></div>
-                        <div style="color: #ffe6c0; font-weight: bold; font-size: 16px;" id="sim-status">Simulating loops...</div>
+                        <div style="color: #ffe6c0; font-weight: bold; font-size: 16px;" id="sim-status">Simulating
+                            loops...</div>
+                    </div>
+                    <h3 class="mb16">Simulation Configuration</h3>
+
+                    <div style="margin-bottom: 16px;" class="flex">
+                        <button id="btn-simulate" class="button-green disabled"
+                            style="width: 100%; text-align: center; height: 44px; font-size: 16px;" disabled>
+                            Start Simulation
+                        </button>
                     </div>
 
-                    <h3 class="mb16">Simulation Configuration</h3>
-                    
-                    <div class="panel-inset mt0" style="max-height: 520px; overflow-y: auto;">
-                        
+                    <div class="panel-inset mt0">
+
                         <!-- Section: Assembler Settings -->
                         <div id="assembler-settings-panel" style="margin-bottom: 20px;">
                             <div class="config-title">Crafting Machine Configuration</div>
-                            
+
                             <div style="margin-bottom: 12px;">
-                                <label for="param-machine" style="display: block; margin-bottom: 4px; font-weight: bold;">Machine Type</label>
+                                <label for="param-machine"
+                                     style="display: block; margin-bottom: 4px; font-weight: bold;">Machine Type</label>
                                 <select id="param-machine" class="button" style="width: 100%;">
-                                    <option value="assembling-machine-3" selected>Assembling Machine 3 (4 slots)</option>
+                                    <option value="assembling-machine-3" selected>Assembling Machine 3 (4 slots)
+                                    </option>
                                     <option value="assembling-machine-2">Assembling Machine 2 (2 slots)</option>
                                     <option value="foundry">Foundry (+50% Base Prod, 4 slots)</option>
-                                    <option value="electromagnetic-plant">Electromagnetic Plant (+50% Base Prod, 5 slots)</option>
+                                    <option value="electromagnetic-plant">Electromagnetic Plant (+50% Base Prod, 5
+                                        slots)</option>
                                     <option value="cryogenic-plant">Cryogenic Plant (4 slots)</option>
                                     <option value="chemical-plant">Chemical Plant (3 slots)</option>
                                     <option value="oil-refinery">Oil Refinery (3 slots)</option>
@@ -394,8 +446,11 @@
                             </div>
 
                             <div id="custom-machine-slots-field" style="display: none; margin-bottom: 12px;">
-                                <label for="custom-slots" style="display: block; margin-bottom: 4px; font-weight: bold; font-size: 12px;">Custom Slots</label>
-                                <input type="text" id="custom-slots" value="4" style="width: 100%; height: 32px; padding: 4px;">
+                                <label for="custom-slots"
+                                    style="display: block; margin-bottom: 4px; font-weight: bold; font-size: 12px;">Custom
+                                    Slots</label>
+                                <input type="text" id="custom-slots" value="4"
+                                    style="width: 100%; height: 32px; padding: 4px;">
                             </div>
 
                             <div style="margin-bottom: 12px;">
@@ -403,64 +458,80 @@
                                     Machine Base Productivity: <span id="prod-val" class="text-uncommon">0%</span>
                                 </label>
                                 <div class="flex flex-items-center">
-                                    <input type="range" id="param-prod" min="0" max="300" step="5" value="0" style="flex-grow: 1; margin-right: 12px;">
-                                    <input type="text" id="param-prod-text" value="0" style="width: 50px; text-align: center; height: 28px; padding: 2px;">
+                                    <input type="range" id="param-prod" min="0" max="300" step="5" value="0"
+                                        style="flex-grow: 1; margin-right: 12px;">
+                                    <input type="text" id="param-prod-text" value="0"
+                                        style="width: 50px; text-align: center; height: 28px; padding: 2px;">
                                     <span style="margin-left: 4px;">%</span>
                                 </div>
                             </div>
 
                             <div style="margin-bottom: 12px;">
-                                <label style="display: block; margin-bottom: 6px; font-weight: bold;">Module Slots (Assembling)</label>
+                                <label style="display: block; margin-bottom: 6px; font-weight: bold;">Module Slots
+                                    (Assembling)</label>
                                 <div id="assembler-slots-container" class="slots-grid">
                                     <!-- Rendered dynamically -->
                                 </div>
                             </div>
 
                             <div class="stats-badge flex flex-space-between">
-                                <span>Quality Chance: <strong id="stats-craft-quality" class="text-legendary">0.0%</strong></span>
-                                <span>Productivity: <strong id="stats-craft-prod" class="text-uncommon">+0.0%</strong></span>
+                                <span>Quality Chance: <strong id="stats-craft-quality"
+                                        class="text-legendary">0.0%</strong></span>
+                                <span>Productivity: <strong id="stats-craft-prod"
+                                        class="text-uncommon">+0.0%</strong></span>
                             </div>
                         </div>
 
                         <!-- Info tag for raw materials -->
-                        <div id="raw-resource-info" class="panel alert alert-warning" style="display: none; margin-bottom: 20px; font-size: 12px;">
-                            Raw resource selected. Crafting and productivity parameters are disabled for raw resources (loops will direct-recycle).
+                        <div id="raw-resource-info" class="panel alert alert-warning"
+                            style="display: none; margin-bottom: 20px; font-size: 12px;">
+                            Raw resource selected. Crafting and productivity parameters are disabled for raw resources
+                            (loops will direct-recycle).
                         </div>
 
                         <!-- Section: Recycler Settings -->
                         <div style="margin-bottom: 20px;">
                             <div class="config-title">Recycler Configuration</div>
-                            
+
                             <div style="margin-bottom: 12px;">
-                                <label style="display: block; margin-bottom: 6px; font-weight: bold;">Module Slots (Recycling)</label>
+                                <label style="display: block; margin-bottom: 6px; font-weight: bold;">Module Slots
+                                    (Recycling)</label>
                                 <div id="recycler-slots-container" class="slots-grid">
                                     <!-- Rendered dynamically -->
                                 </div>
                             </div>
 
                             <div class="stats-badge">
-                                Recycler Quality Chance: <strong id="stats-recycle-quality" class="text-legendary">0.0%</strong>
+                                Recycler Quality Chance: <strong id="stats-recycle-quality"
+                                    class="text-legendary">0.0%</strong>
                             </div>
                         </div>
 
                         <!-- Section: Base Settings -->
                         <div>
                             <div class="config-title">General Settings</div>
-                            
+
                             <div style="margin-bottom: 12px;">
-                                <label for="param-count" style="display: block; margin-bottom: 4px; font-weight: bold;">Initial Item Quantity</label>
+                                <label for="param-count"
+                                    style="display: block; margin-bottom: 4px; font-weight: bold;">Initial Item
+                                    Quantity</label>
                                 <input type="text" id="param-count" value="10000" style="width: 100%;">
                             </div>
 
                             <div style="margin-bottom: 8px;">
-                                <span style="display: block; margin-bottom: 6px; font-weight: bold;">Yield Probability Model</span>
+                                <span style="display: block; margin-bottom: 6px; font-weight: bold;">Yield Probability
+                                     Model</span>
                                 <div class="flex" style="gap: 16px;">
-                                    <label class="checkbox-label" style="display: flex; align-items: center; cursor: pointer;">
-                                        <input type="radio" name="yield-mode" value="binomial" checked style="position: static; opacity: 1; margin-right: 6px; width: auto; height: auto;">
+                                    <label class="checkbox-label"
+                                         style="display: flex; align-items: center; cursor: pointer;">
+                                        <input type="radio" name="yield-mode" value="binomial" checked
+                                            style="position: static; opacity: 1; margin-right: 6px; width: auto; height: auto;">
                                         Stochastic (Binomial)
                                     </label>
-                                    <label class="checkbox-label" style="display: flex; align-items: center; cursor: pointer;">
-                                        <input type="radio" name="yield-mode" value="deterministic" style="position: static; opacity: 1; margin-right: 6px; width: auto; height: auto;">
+                                    <label class="checkbox-label"
+                                         style="display: flex; align-items: center; cursor: pointer;">
+                                        <input type="radio" name="yield-mode" value="deterministic"
+                                             style="position: static; opacity: 1; margin-right: 6px; width: auto; height: auto;">
                                         Deterministic
                                     </label>
                                 </div>
@@ -468,24 +539,19 @@
                         </div>
 
                     </div>
-
-                    <div style="margin-top: auto; padding-bottom: 16px; padding-top: 8px;" class="flex">
-                        <button id="btn-simulate" class="button-green disabled" style="width: 100%; text-align: center; height: 44px; font-size: 16px;" disabled>
-                            Start Simulation
-                        </button>
-                    </div>
                 </div>
-
             </div>
 
             <!-- Results Section -->
-            <div id="results-panel" class="panel flex-column pb0 overflow-unset" style="display: none; margin-top: 24px;">
+            <div id="results-panel" class="panel flex-column pb0 overflow-unset"
+                style="display: none; margin-top: 24px;">
                 <h3 class="mb16">Simulation Results</h3>
 
                 <div class="app-grid mb16" style="grid-template-columns: repeat(3, 1fr);">
                     <div class="panel-inset m0 text-center">
                         <h4 class="mb4">Final Legendary Count</h4>
-                        <div id="res-legendary-count" style="font-size: 32px; font-weight: bold; color: #ff9b3b;">0</div>
+                        <div id="res-legendary-count" style="font-size: 32px; font-weight: bold; color: #ff9b3b;">0
+                        </div>
                     </div>
                     <div class="panel-inset m0 text-center">
                         <h4 class="mb4">Legendary Yield Rate</h4>
@@ -537,8 +603,8 @@
 
     <div class="footer">
         <div class="panel" style="margin-bottom: 16px;">
-            <div class="panel-inset m0 text-center">
-                Copyright © Wube Software <span class="separator">|</span> Factorio Simulator Tool
+            <div class="panel-inset m0 text-center" style="font-size: 11px; color: #aaa; line-height: 1.4;">
+                © 2026 Célien Donzé (MIT License) <span class="separator">|</span> Unofficial Fan-Made Tool <span class="separator">|</span> Game assets and icons copyright © Wube Software
             </div>
         </div>
     </div>
@@ -564,14 +630,14 @@
 
         const MODULES = [
             { id: "empty", name: "Empty Slot", quality: 0, prod: 0 },
-            
+
             // Quality 3 modules of different tiers
             { id: "q3-legendary", name: "Quality 3 (Legendary)", quality: 6.2, prod: 0, style: "text-legendary" },
             { id: "q3-epic", name: "Quality 3 (Epic)", quality: 4.0, prod: 0, style: "text-epic" },
             { id: "q3-rare", name: "Quality 3 (Rare)", quality: 3.5, prod: 0, style: "text-rare" },
             { id: "q3-uncommon", name: "Quality 3 (Uncommon)", quality: 3.0, prod: 0, style: "text-uncommon" },
             { id: "q3-normal", name: "Quality 3 (Normal)", quality: 2.5, prod: 0, style: "text-normal" },
-            
+
             // Quality 1 & 2
             { id: "q2-normal", name: "Quality 2 (Normal)", quality: 1.5, prod: 0, style: "text-normal" },
             { id: "q1-normal", name: "Quality 1 (Normal)", quality: 1.0, prod: 0, style: "text-normal" },
@@ -637,14 +703,14 @@
             for (let i = 0; i < count; i++) {
                 const wrapper = document.createElement("div");
                 wrapper.innerHTML = `
-                    <span style="font-size: 11px; display: block; margin-bottom: 2px;">Slot ${i+1}</span>
+                    <span style="font-size: 11px; display: block; margin-bottom: 2px;">Slot ${i + 1}</span>
                     <select class="button slot-select" style="width: 100%; margin-bottom: 0;">
                         ${MODULES.map(m => {
-                            // Filter out productivity modules if not allowed (e.g. in recyclers)
-                            if (!allowProd && m.prod > 0) return "";
-                            const selected = m.id === "q3-legendary" ? "selected" : "";
-                            return `<option value="${m.id}" class="${m.style || ''}" ${selected}>${m.name}</option>`;
-                        }).join("")}
+                    // Filter out productivity modules if not allowed (e.g. in recyclers)
+                    if (!allowProd && m.prod > 0) return "";
+                    const selected = m.id === "q3-legendary" ? "selected" : "";
+                    return `<option value="${m.id}" class="${m.style || ''}" ${selected}>${m.name}</option>`;
+                }).join("")}
                     </select>
                 `;
                 const select = wrapper.querySelector("select");
@@ -768,7 +834,7 @@
         // Render Items Grid
         function renderItems(items) {
             itemsGrid.innerHTML = "";
-            
+
             // Filter by active tab
             const filtered = items.filter(item => {
                 if (activeTabGroup === "all") return true;
@@ -780,7 +846,7 @@
                 btn.className = "item-btn";
                 btn.title = item.name;
                 btn.dataset.id = item.id;
-                
+
                 btn.innerHTML = `
                     <div class="item-icon-wrapper">
                         <img src="${item.icon_url}" class="item-icon" alt="${item.name}" onload="this.style.display='block'; this.nextElementSibling.style.display='none';" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" style="display:none;">
@@ -819,7 +885,7 @@
         // Select Item
         function selectItem(item) {
             selectedItem = item;
-            
+
             // Highlight in grid
             document.querySelectorAll(".item-btn").forEach(btn => {
                 if (btn.dataset.id === item.id) {
@@ -832,7 +898,7 @@
             // Populate Card
             selectedItemName.innerText = item.name;
             selectedItemType.innerText = item.is_raw ? "Raw Resource (Self-Recycling)" : "Crafted Item";
-            
+
             // Toggle settings panel visibility for raw materials
             if (item.is_raw) {
                 assemblerSettingsPanel.style.display = "none";
@@ -857,7 +923,7 @@
                     <div class="recipe-item">
                         <div class="item-icon-wrapper" style="width: 24px; height: 24px;">
                             <img src="https://wiki.factorio.com/images/${getWikiName(ing.id)}.png" class="item-icon" onload="this.style.display='block'; this.nextElementSibling.style.display='none';" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" style="display:none;">
-                            <div class="item-icon-fallback" style="font-size: 7px; border-radius: 1px;">${ing.id.substring(0,2).toUpperCase()}</div>
+                            <div class="item-icon-fallback" style="font-size: 7px; border-radius: 1px;">${ing.id.substring(0, 2).toUpperCase()}</div>
                         </div>
                         <span class="recipe-amount">${ing.amount}x</span>
                         <span class="recipe-name">${ing.name}</span>
@@ -870,7 +936,7 @@
                 <div class="recipe-item">
                     <div class="item-icon-wrapper" style="width: 24px; height: 24px;">
                         <img src="https://wiki.factorio.com/images/${getWikiName(out.id)}.png" class="item-icon" onload="this.style.display='block'; this.nextElementSibling.style.display='none';" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" style="display:none;">
-                        <div class="item-icon-fallback" style="font-size: 7px; border-radius: 1px;">${out.id.substring(0,2).toUpperCase()}</div>
+                        <div class="item-icon-fallback" style="font-size: 7px; border-radius: 1px;">${out.id.substring(0, 2).toUpperCase()}</div>
                     </div>
                     <span class="recipe-amount">${out.amount}x</span>
                     <span class="recipe-name">${out.name}</span>
@@ -958,7 +1024,7 @@
 
             data.history.forEach(step => {
                 const total = Object.values(step.items).reduce((a, b) => a + b, 0);
-                
+
                 // Add table row
                 const tr = document.createElement("tr");
                 tr.style.borderBottom = "1px solid #2a2a2a";
@@ -989,7 +1055,7 @@
 
                     const qualities = ["NORMAL", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"];
                     const classes = ["color-normal", "color-uncommon", "color-rare", "color-epic", "color-legendary"];
-                    
+
                     qualities.forEach((q, idx) => {
                         const count = step.items[q] || 0;
                         if (count > 0) {
@@ -1001,7 +1067,7 @@
                             bar.appendChild(seg);
                         }
                     });
-                    
+
                     rowContainer.appendChild(bar);
                     stackedBarsList.appendChild(rowContainer);
                 }

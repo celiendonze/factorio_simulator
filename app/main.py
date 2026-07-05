@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_from_directory
 from factorio_simulator import (
     load_simulation_data,
     get_recyclable_items,
@@ -29,6 +29,15 @@ except Exception as e:
 @app.get("/")
 def root():
     return render_template("index.html")
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return send_from_directory(
+        os.path.join(app.root_path, "static"),
+        "favicon.png",
+        mimetype="image/png",
+    )
 
 
 @app.get("/api/ping")
