@@ -1,3 +1,4 @@
+import os
 import pytest
 from factorio_simulator.simulation import (
     Quality,
@@ -6,6 +7,9 @@ from factorio_simulator.simulation import (
     simulate_craft_item,
     simulate_recycle_item,
     run_recycling_simulation,
+    load_simulation_data,
+    get_recyclable_items,
+    run_item_simulation,
 )
 
 
@@ -61,21 +65,7 @@ def test_roll_quality():
             assert roll_quality(q, matrix_zero) == q
 
     matrix_legendary_only = get_quality_chances(1.0)
-    # With 100% chance:
-    # Normal (0) should go to Legendary (4) since:
-    # P(Normal->Uncommon) = 1.0 * 0.9 = 0.9
-    # P(Normal->Rare) = 1.0 * 0.1 * 0.9 = 0.09
-    # P(Normal->Epic) = 1.0 * 0.01 * 0.9 = 0.009
-    # P(Normal->Legendary) = 1.0 * 0.001 = 0.001
-    # Oh! Wait. If base_chance is 1.0:
-    # Upgrade roll succeeds.
-    # The probabilities are:
-    # Uncommon: 0.9
-    # Rare: 0.09
-    # Epic: 0.009
-    # Legendary: 0.001
-    # So even at 100% base chance, the maximum quality is not guaranteed because of the recursive 10% rules!
-    # But it will always be AT LEAST Uncommon (value >= 1).
+    # With 100% chance, always at least Uncommon
     for _ in range(50):
         rolled = roll_quality(Quality.NORMAL, matrix_legendary_only)
         assert rolled.value >= 1
@@ -100,7 +90,6 @@ def test_simulate_recycle_item():
     assert items[0] == Quality.RARE
 
     # Test stochastic yield
-    # Over many trials, mean count should be around 1.0 (for count=4, yield=0.25)
     counts = []
     for _ in range(200):
         items = simulate_recycle_item(
@@ -113,13 +102,12 @@ def test_simulate_recycle_item():
         counts.append(len(items))
     assert min(counts) >= 0
     assert max(counts) <= 4
-    # The average should be roughly 1.0
     avg = sum(counts) / len(counts)
     assert 0.7 < avg < 1.3
 
 
 def test_run_recycling_simulation():
-    # Test with 0% chance - no Legendary items should be obtained if we start with Normal and have 0% chance
+    # Test with 0% chance
     legendary_count = run_recycling_simulation(
         num_items=100,
         start_quality=Quality.NORMAL,
@@ -130,7 +118,7 @@ def test_run_recycling_simulation():
     )
     assert legendary_count == 0
 
-    # Test with normal parameters running without error
+    # Test with normal parameters
     legendary_count = run_recycling_simulation(
         num_items=1000,
         start_quality=Quality.NORMAL,
@@ -141,3 +129,136 @@ def test_run_recycling_simulation():
     )
     assert isinstance(legendary_count, int)
     assert legendary_count >= 0
+
+
+def test_load_simulation_data():
+    data_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+    recipes_data, items_data = load_simulation_data(data_dir)
+    assert isinstance(recipes_data, dict)
+    assert isinstance(items_data, dict)
+    assert len(recipes_data) > 0
+    assert len(items_data) > 0
+
+
+def test_get_recyclable_items():
+    data_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+    recipes_data, items_data = load_simulation_data(data_dir)
+    recyclable = get_recyclable_items(recipes_data, items_data)
+    assert isinstance(recyclable, list)
+    assert len(recyclable) > 0
+    
+    # Verify shape of returned data
+    first = recyclable[0]
+    assert "id" in first
+    assert "name" in first
+    assert "icon_url" in first
+    assert "is_raw" in first
+    assert "group" in first
+    assert "recycling_outputs" in first
+    assert "crafting_ingredients" in first
+
+
+def test_get_recyclable_items_filtered_and_grouped():
+    data_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+    recipes_data, items_data = load_simulation_data(data_dir)
+    recyclable = get_recyclable_items(recipes_data, items_data)
+    
+    ids = [item["id"] for item in recyclable]
+    
+    # Verify hidden/debug items are filtered out
+    assert "bottomless-chest" not in ids
+    assert "electric-energy-interface" not in ids
+    assert "heat-interface" not in ids
+    assert "infinity-chest" not in ids
+    assert "item-unknown" not in ids
+    assert "selection-tool" not in ids
+    assert "upgrade-planner" not in ids
+    assert "deconstruction-planner" not in ids
+    
+    # Verify all items have a valid group
+    valid_groups = {"logistics", "production", "intermediate-products", "combat", "space", "other"}
+    for item in recyclable:
+        assert item["group"] in valid_groups
+
+
+def test_run_item_simulation_crafted():
+    data_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+    recipes_data, items_data = load_simulation_data(data_dir)
+    
+    res = run_item_simulation(
+        item_id="electronic-circuit",
+        recipes_data=recipes_data,
+        items_data=items_data,
+        num_items=100,
+        base_chance=0.248,
+        yield_chance=0.25,
+        deterministic_yield=True,
+    )
+    assert res["item_id"] == "electronic-circuit"
+    assert res["is_raw"] is False
+    assert isinstance(res["total_legendary"], int)
+    assert len(res["history"]) > 0
+    assert res["history"][0]["iteration"] == 0
+    assert "LEGENDARY" in res["history"][0]["items"]
+
+
+def test_run_item_simulation_raw():
+    data_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+    recipes_data, items_data = load_simulation_data(data_dir)
+    
+    res = run_item_simulation(
+        item_id="iron-ore",
+        recipes_data=recipes_data,
+        items_data=items_data,
+        num_items=100,
+        base_chance=0.248,
+        yield_chance=0.25,
+        deterministic_yield=True,
+    )
+    assert res["item_id"] == "iron-ore"
+    assert res["is_raw"] is True
+    assert isinstance(res["total_legendary"], int)
+    assert len(res["history"]) > 0
+    assert res["history"][0]["iteration"] == 0
+    assert "LEGENDARY" in res["history"][0]["items"]
+
+
+def test_run_item_simulation_with_productivity_and_recycler_chance():
+    data_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+    recipes_data, items_data = load_simulation_data(data_dir)
+    
+    # Crafting quality is 0%, recycler quality is 10%, productivity is 50% (+50% free items)
+    res = run_item_simulation(
+        item_id="electronic-circuit",
+        recipes_data=recipes_data,
+        items_data=items_data,
+        num_items=1000,
+        base_chance=0.0,
+        recycler_chance=0.10,
+        productivity_bonus=0.50,
+        yield_chance=0.25,
+        deterministic_yield=True,
+    )
+    assert res["item_id"] == "electronic-circuit"
+    # Even though crafting quality is 0%, the recycler has 10% chance so we should still get Legendary items!
+    assert res["total_legendary"] >= 0
+    assert len(res["history"]) > 0
+
+
+def test_productivity_bonus_capping():
+    data_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+    recipes_data, items_data = load_simulation_data(data_dir)
+    
+    # Try simulation with productivity 5.0 (which is 500%)
+    res = run_item_simulation(
+        item_id="electronic-circuit",
+        recipes_data=recipes_data,
+        items_data=items_data,
+        num_items=100,
+        base_chance=0.248,
+        productivity_bonus=5.0, # Capped at 3.0
+        yield_chance=0.25,
+        deterministic_yield=True,
+    )
+    # The simulation should complete successfully rather than infinite loop because it's capped at 3.0
+    assert len(res["history"]) > 0

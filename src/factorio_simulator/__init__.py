@@ -5,6 +5,9 @@ from .simulation import (
     simulate_craft_item,
     simulate_recycle_item,
     run_recycling_simulation,
+    load_simulation_data,
+    get_recyclable_items,
+    run_item_simulation,
 )
 
 
@@ -19,5 +22,8 @@ __all__ = [
     "simulate_craft_item",
     "simulate_recycle_item",
     "run_recycling_simulation",
+    "load_simulation_data",
+    "get_recyclable_items",
+    "run_item_simulation",
     "hello",
 ]

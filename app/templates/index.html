@@ -4,42 +4,1036 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Factorio Simulator</title>
-    <meta name="description" content="Lightweight Factorio throughput and production simulator." />
+    <title>Factorio Simulator — Universal Item Recycling</title>
+    <meta name="description" content="Stochastic and deterministic Factorio recycling loops simulator." />
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+    <style>
+        /* Custom UI overlays matching the Factorio design system */
+        .app-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 1000px) {
+            .app-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Tab buttons styling */
+        .tab-btn {
+            background-color: #312c29;
+            border: 2px solid #2e2623;
+            box-shadow: inset 0 0 3px rgba(0,0,0,0.6);
+            color: #ffe6c0;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: bold;
+            border-radius: 4px;
+            transition: all 0.1s ease;
+        }
+
+        .tab-btn:hover {
+            background-color: #4a3e39;
+            border-color: #f9b44b;
+        }
+
+        .tab-btn.active {
+            background-color: #e39827;
+            color: #000;
+            border-color: #f9b44b;
+            box-shadow: 0 0 4px #f9b44b;
+        }
+
+        .items-selector-panel {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #111;
+            padding: 8px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+            gap: 6px;
+            background-color: #201815;
+        }
+
+        .item-btn {
+            background-color: #3b302c;
+            border: 2px solid #2e2623;
+            box-shadow: inset 0 0 4px rgba(0,0,0,0.5);
+            padding: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            aspect-ratio: 1;
+            border-radius: 4px;
+            position: relative;
+            transition: all 0.1s ease;
+        }
+
+        .item-btn:hover {
+            border-color: #f9b44b;
+            background-color: #4a3e39;
+        }
+
+        .item-btn.active {
+            border-color: #ffe6c0;
+            background-color: #564640;
+            box-shadow: 0 0 6px #f9b44b;
+        }
+
+        .item-icon-wrapper {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            user-select: none;
+        }
+
+        .item-icon {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .item-icon-fallback {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #1a1412;
+            border: 1px solid #5a4b45;
+            color: #ffe6c0;
+            font-size: 9px;
+            font-weight: bold;
+            border-radius: 3px;
+            text-align: center;
+        }
+
+        /* Recipe ingredients / outputs UI */
+        .recipe-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 8px;
+            padding: 8px;
+            background-color: #1a1412;
+            border-radius: 4px;
+        }
+
+        .recipe-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background-color: #2a221f;
+            padding: 4px 8px;
+            border: 1px solid #3d312c;
+            border-radius: 3px;
+        }
+
+        .recipe-amount {
+            color: #ff9b3b;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .recipe-name {
+            font-size: 12px;
+            color: #dedede;
+        }
+
+        /* Search input override */
+        .search-container {
+            margin-bottom: 12px;
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            padding-left: 32px !important;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #555;
+            pointer-events: none;
+        }
+
+        /* Stacked distribution bar */
+        .stacked-bar-container {
+            width: 100%;
+            background-color: #161210;
+            border: 1px solid #333;
+            height: 24px;
+            border-radius: 4px;
+            overflow: hidden;
+            display: flex;
+            margin-top: 4px;
+            margin-bottom: 8px;
+        }
+
+        .quality-segment {
+            height: 100%;
+            transition: width 0.3s ease;
+            position: relative;
+        }
+
+        .quality-segment:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(0,0,0,0.8);
+            color: #fff;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            white-space: nowrap;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .quality-legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+            display: inline-block;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+
+        .color-normal { background-color: #7f7f7f; }
+        .color-uncommon { background-color: #2ebc3c; }
+        .color-rare { background-color: #2b7dc6; }
+        .color-epic { background-color: #922bc6; }
+        .color-legendary { background-color: #e67e22; }
+
+        .text-normal { color: #b0b0b0; }
+        .text-uncommon { color: #5eb663; }
+        .text-rare { color: #7dcaed; }
+        .text-epic { color: #b786ef; }
+        .text-legendary { color: #ffb45a; }
+
+        /* Loader overlay */
+        .loader-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(32, 24, 21, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 99;
+        }
+
+        .spinner {
+            width: 48px;
+            height: 48px;
+            border: 6px solid #3a322f;
+            border-top: 6px solid #e39827;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 16px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Modules configuration layouts */
+        .config-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #ffe6c0;
+            border-bottom: 1px solid #4a3e39;
+            padding-bottom: 4px;
+            margin-bottom: 8px;
+        }
+
+        .slots-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .stats-badge {
+            background-color: #231d1b;
+            border: 1px solid #443;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #ffe6c0;
+            margin-bottom: 8px;
+        }
+    </style>
 </head>
 
 <body>
     <div id="top" class="top-bar mb32">
         <div class="top-bar-inner">
-            <div class="sites links flex flex-items-baseline" style="width: 100%"><span><a href="https://factorio.com"
-                        style="color: #7dcaed;">Factorio.com</a><span class="separator">|</span><a
-                        href="https://forums.factorio.com/" style="color: #7dcaed;">Forums</a><span
-                        class="separator">|</span><a href="https://wiki.factorio.com/"
-                        style="color: #7dcaed;">Wiki</a><span class="separator">|</span><a
-                        href="https://mods.factorio.com" style="color: #7dcaed;">Mod Portal</a><span
-                        class="separator">|</span><a href="/" class="sites-current">Factorio Simulator</a></span><span
-                    style="margin-left: auto;"> </span></div>
+            <div class="sites links flex flex-items-baseline" style="width: 100%">
+                <span>
+                    <a href="https://factorio.com" style="color: #7dcaed;">Factorio.com</a>
+                    <span class="separator">|</span>
+                    <a href="https://forums.factorio.com/" style="color: #7dcaed;">Forums</a>
+                    <span class="separator">|</span>
+                    <a href="https://wiki.factorio.com/" style="color: #7dcaed;">Wiki</a>
+                    <span class="separator">|</span>
+                    <a href="https://mods.factorio.com" style="color: #7dcaed;">Mod Portal</a>
+                    <span class="separator">|</span>
+                    <a href="/" class="sites-current">Factorio Simulator</a>
+                </span>
+            </div>
         </div>
     </div>
+
     <div class="container">
         <div class="container-inner">
-            <h1 class="ml8 mr8" style="position: relative;">Factorio Simulator</h1>
-            <div class="panel flex-column pb0 overflow-unset">
-                <div id="items" class="panel-inset mt0">
+            <h1 class="ml8 mr8" style="position: relative; font-size: 28px; margin-bottom: 24px;">Factorio Recycling Simulator</h1>
+            
+            <div class="app-grid">
+                
+                <!-- Left panel: Item selection -->
+                <div class="panel flex-column pb0 overflow-unset" style="margin-top: 0; position: relative;">
+                    <div id="items-loading" class="loader-overlay">
+                        <div class="spinner"></div>
+                        <div style="color: #ffe6c0; font-weight: bold;">Loading items catalog...</div>
+                    </div>
 
-                </div>
-                <div id="items2" class="panel-inset mt0">
+                    <h3 class="mb12">Select Item to Recycle</h3>
+                    <div class="search-container">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" id="item-search" class="search-input" placeholder="Search items..." autocomplete="off">
+                    </div>
 
+                    <!-- Category Tabs -->
+                    <div class="tabs flex flex-wrap" style="gap: 4px; border-bottom: 2px solid #231815; padding-bottom: 8px; margin-bottom: 12px;">
+                        <button class="tab-btn active" data-group="all">All</button>
+                        <button class="tab-btn" data-group="logistics">Logistics</button>
+                        <button class="tab-btn" data-group="production">Production</button>
+                        <button class="tab-btn" data-group="intermediate-products">Intermediate Products</button>
+                        <button class="tab-btn" data-group="combat">Combat</button>
+                        <button class="tab-btn" data-group="space">Space</button>
+                        <button class="tab-btn" data-group="other">Other</button>
+                    </div>
+
+                    <div id="items-grid" class="items-selector-panel mb16">
+                        <!-- Clickable items grid populated by JS -->
+                    </div>
+
+                    <div id="selected-item-card" class="panel-inset" style="display: none; background-color: #28201d; margin-top: 0;">
+                        <div class="flex flex-items-center mb12">
+                            <div id="selected-item-icon-wrapper" class="item-icon-wrapper mr12" style="width: 64px; height: 64px;">
+                                <!-- Item icon -->
+                            </div>
+                            <div>
+                                <h2 id="selected-item-name" class="mb0" style="font-size: 20px; color: #ffe6c0;">Select an Item</h2>
+                                <span id="selected-item-type" class="nickname" style="margin-left: 0; font-size: 12px; color: #999;">Crafted Item</span>
+                            </div>
+                        </div>
+
+                        <div id="crafting-section" class="mb12">
+                            <h4 class="mb4">Crafting Recipe Ingredients:</h4>
+                            <div id="crafting-ingredients" class="recipe-list">
+                                <!-- Ingredients -->
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 class="mb4">Recycling Yields:</h4>
+                            <div id="recycling-outputs" class="recipe-list">
+                                <!-- Yields -->
+                            </div>
+                        </div>
+                    </div>
                 </div>
+
+                <!-- Right panel: Simulation parameters & run -->
+                <div class="panel flex-column pb0 overflow-unset" style="margin-top: 0; position: relative;">
+                    <div id="sim-running" class="loader-overlay" style="display: none;">
+                        <div class="spinner"></div>
+                        <div style="color: #ffe6c0; font-weight: bold; font-size: 16px;" id="sim-status">Simulating loops...</div>
+                    </div>
+
+                    <h3 class="mb16">Simulation Configuration</h3>
+                    
+                    <div class="panel-inset mt0" style="max-height: 520px; overflow-y: auto;">
+                        
+                        <!-- Section: Assembler Settings -->
+                        <div id="assembler-settings-panel" style="margin-bottom: 20px;">
+                            <div class="config-title">Crafting Machine Configuration</div>
+                            
+                            <div style="margin-bottom: 12px;">
+                                <label for="param-machine" style="display: block; margin-bottom: 4px; font-weight: bold;">Machine Type</label>
+                                <select id="param-machine" class="button" style="width: 100%;">
+                                    <option value="assembling-machine-3" selected>Assembling Machine 3 (4 slots)</option>
+                                    <option value="assembling-machine-2">Assembling Machine 2 (2 slots)</option>
+                                    <option value="foundry">Foundry (+50% Base Prod, 4 slots)</option>
+                                    <option value="electromagnetic-plant">Electromagnetic Plant (+50% Base Prod, 5 slots)</option>
+                                    <option value="cryogenic-plant">Cryogenic Plant (4 slots)</option>
+                                    <option value="chemical-plant">Chemical Plant (3 slots)</option>
+                                    <option value="oil-refinery">Oil Refinery (3 slots)</option>
+                                    <option value="centrifuge">Centrifuge (2 slots)</option>
+                                    <option value="custom">Custom Configuration</option>
+                                </select>
+                            </div>
+
+                            <div id="custom-machine-slots-field" style="display: none; margin-bottom: 12px;">
+                                <label for="custom-slots" style="display: block; margin-bottom: 4px; font-weight: bold; font-size: 12px;">Custom Slots</label>
+                                <input type="text" id="custom-slots" value="4" style="width: 100%; height: 32px; padding: 4px;">
+                            </div>
+
+                            <div style="margin-bottom: 12px;">
+                                <label for="param-prod" style="display: block; margin-bottom: 4px; font-weight: bold;">
+                                    Machine Base Productivity: <span id="prod-val" class="text-uncommon">0%</span>
+                                </label>
+                                <div class="flex flex-items-center">
+                                    <input type="range" id="param-prod" min="0" max="300" step="5" value="0" style="flex-grow: 1; margin-right: 12px;">
+                                    <input type="text" id="param-prod-text" value="0" style="width: 50px; text-align: center; height: 28px; padding: 2px;">
+                                    <span style="margin-left: 4px;">%</span>
+                                </div>
+                            </div>
+
+                            <div style="margin-bottom: 12px;">
+                                <label style="display: block; margin-bottom: 6px; font-weight: bold;">Module Slots (Assembling)</label>
+                                <div id="assembler-slots-container" class="slots-grid">
+                                    <!-- Rendered dynamically -->
+                                </div>
+                            </div>
+
+                            <div class="stats-badge flex flex-space-between">
+                                <span>Quality Chance: <strong id="stats-craft-quality" class="text-legendary">0.0%</strong></span>
+                                <span>Productivity: <strong id="stats-craft-prod" class="text-uncommon">+0.0%</strong></span>
+                            </div>
+                        </div>
+
+                        <!-- Info tag for raw materials -->
+                        <div id="raw-resource-info" class="panel alert alert-warning" style="display: none; margin-bottom: 20px; font-size: 12px;">
+                            Raw resource selected. Crafting and productivity parameters are disabled for raw resources (loops will direct-recycle).
+                        </div>
+
+                        <!-- Section: Recycler Settings -->
+                        <div style="margin-bottom: 20px;">
+                            <div class="config-title">Recycler Configuration</div>
+                            
+                            <div style="margin-bottom: 12px;">
+                                <label style="display: block; margin-bottom: 6px; font-weight: bold;">Module Slots (Recycling)</label>
+                                <div id="recycler-slots-container" class="slots-grid">
+                                    <!-- Rendered dynamically -->
+                                </div>
+                            </div>
+
+                            <div class="stats-badge">
+                                Recycler Quality Chance: <strong id="stats-recycle-quality" class="text-legendary">0.0%</strong>
+                            </div>
+                        </div>
+
+                        <!-- Section: Base Settings -->
+                        <div>
+                            <div class="config-title">General Settings</div>
+                            
+                            <div style="margin-bottom: 12px;">
+                                <label for="param-count" style="display: block; margin-bottom: 4px; font-weight: bold;">Initial Item Quantity</label>
+                                <input type="text" id="param-count" value="10000" style="width: 100%;">
+                            </div>
+
+                            <div style="margin-bottom: 8px;">
+                                <span style="display: block; margin-bottom: 6px; font-weight: bold;">Yield Probability Model</span>
+                                <div class="flex" style="gap: 16px;">
+                                    <label class="checkbox-label" style="display: flex; align-items: center; cursor: pointer;">
+                                        <input type="radio" name="yield-mode" value="binomial" checked style="position: static; opacity: 1; margin-right: 6px; width: auto; height: auto;">
+                                        Stochastic (Binomial)
+                                    </label>
+                                    <label class="checkbox-label" style="display: flex; align-items: center; cursor: pointer;">
+                                        <input type="radio" name="yield-mode" value="deterministic" style="position: static; opacity: 1; margin-right: 6px; width: auto; height: auto;">
+                                        Deterministic
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div style="margin-top: auto; padding-bottom: 16px; padding-top: 8px;" class="flex">
+                        <button id="btn-simulate" class="button-green disabled" style="width: 100%; text-align: center; height: 44px; font-size: 16px;" disabled>
+                            Start Simulation
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Results Section -->
+            <div id="results-panel" class="panel flex-column pb0 overflow-unset" style="display: none; margin-top: 24px;">
+                <h3 class="mb16">Simulation Results</h3>
+
+                <div class="app-grid mb16" style="grid-template-columns: repeat(3, 1fr);">
+                    <div class="panel-inset m0 text-center">
+                        <h4 class="mb4">Final Legendary Count</h4>
+                        <div id="res-legendary-count" style="font-size: 32px; font-weight: bold; color: #ff9b3b;">0</div>
+                    </div>
+                    <div class="panel-inset m0 text-center">
+                        <h4 class="mb4">Legendary Yield Rate</h4>
+                        <div id="res-yield-rate" style="font-size: 32px; font-weight: bold; color: #7dcaed;">0.00%</div>
+                    </div>
+                    <div class="panel-inset m0 text-center">
+                        <h4 class="mb4">Total Iterations Run</h4>
+                        <div id="res-iterations" style="font-size: 32px; font-weight: bold; color: #ffe6c0;">0</div>
+                    </div>
+                </div>
+
+                <div class="panel-inset mb16">
+                    <h4 class="mb8">Quality Distribution Over Iterations</h4>
+                    <div class="flex flex-wrap mb8" style="gap: 12px; font-size: 12px;">
+                        <div><span class="quality-legend-dot color-normal"></span>Normal</div>
+                        <div><span class="quality-legend-dot color-uncommon"></span>Uncommon</div>
+                        <div><span class="quality-legend-dot color-rare"></span>Rare</div>
+                        <div><span class="quality-legend-dot color-epic"></span>Epic</div>
+                        <div><span class="quality-legend-dot color-legendary"></span>Legendary</div>
+                    </div>
+                    <div id="stacked-bars-list">
+                        <!-- Stacked bars generated dynamically -->
+                    </div>
+                </div>
+
+                <div class="panel-inset mt0">
+                    <h4 class="mb8">Iteration Details Log</h4>
+                    <table class="panel-hole" style="width: 100%; border-collapse: collapse; text-align: center;">
+                        <thead>
+                            <tr style="background-color: #3b3a3b; font-weight: bold; border-bottom: 2px solid #222;">
+                                <th style="padding: 8px;">Iteration</th>
+                                <th style="padding: 8px;" class="text-normal">Normal</th>
+                                <th style="padding: 8px;" class="text-uncommon">Uncommon</th>
+                                <th style="padding: 8px;" class="text-rare">Rare</th>
+                                <th style="padding: 8px;" class="text-epic">Epic</th>
+                                <th style="padding: 8px;" class="text-legendary">Legendary</th>
+                                <th style="padding: 8px; font-weight: bold;">Total Built</th>
+                            </tr>
+                        </thead>
+                        <tbody id="details-table-body">
+                            <!-- Table rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="footer">
+        <div class="panel" style="margin-bottom: 16px;">
+            <div class="panel-inset m0 text-center">
+                Copyright © Wube Software <span class="separator">|</span> Factorio Simulator Tool
             </div>
         </div>
     </div>
-    <div class="footer">
-        <div class="panel">
-            <div class="panel-inset m0 text-center"> Copyright © Wube Software <span class="separator">|</span><a
-                    href="license.html">License</a><span class="separator">|</span><a </div>
-            </div>
+
+    <script>
+        // State variables
+        let itemsCatalog = [];
+        let selectedItem = null;
+        let activeTabGroup = "all";
+
+        // Machines and Modules Specifications
+        const MACHINES = {
+            "assembling-machine-3": { name: "Assembling Machine 3", slots: 4, baseProd: 0 },
+            "assembling-machine-2": { name: "Assembling Machine 2", slots: 2, baseProd: 0 },
+            "foundry": { name: "Foundry", slots: 4, baseProd: 50 },
+            "electromagnetic-plant": { name: "Electromagnetic Plant", slots: 5, baseProd: 50 },
+            "cryogenic-plant": { name: "Cryogenic Plant", slots: 4, baseProd: 0 },
+            "chemical-plant": { name: "Chemical Plant", slots: 3, baseProd: 0 },
+            "oil-refinery": { name: "Oil Refinery", slots: 3, baseProd: 0 },
+            "centrifuge": { name: "Centrifuge", slots: 2, baseProd: 0 },
+            "custom": { name: "Custom Configuration", slots: 4, baseProd: 0 }
+        };
+
+        const MODULES = [
+            { id: "empty", name: "Empty Slot", quality: 0, prod: 0 },
+            
+            // Quality 3 modules of different tiers
+            { id: "q3-legendary", name: "Quality 3 (Legendary)", quality: 6.2, prod: 0, style: "text-legendary" },
+            { id: "q3-epic", name: "Quality 3 (Epic)", quality: 4.0, prod: 0, style: "text-epic" },
+            { id: "q3-rare", name: "Quality 3 (Rare)", quality: 3.5, prod: 0, style: "text-rare" },
+            { id: "q3-uncommon", name: "Quality 3 (Uncommon)", quality: 3.0, prod: 0, style: "text-uncommon" },
+            { id: "q3-normal", name: "Quality 3 (Normal)", quality: 2.5, prod: 0, style: "text-normal" },
+            
+            // Quality 1 & 2
+            { id: "q2-normal", name: "Quality 2 (Normal)", quality: 1.5, prod: 0, style: "text-normal" },
+            { id: "q1-normal", name: "Quality 1 (Normal)", quality: 1.0, prod: 0, style: "text-normal" },
+
+            // Productivity 3 modules of different tiers
+            { id: "p3-legendary", name: "Productivity 3 (Legendary)", quality: 0, prod: 15.0, style: "text-legendary" },
+            { id: "p3-epic", name: "Productivity 3 (Epic)", quality: 0, prod: 13.0, style: "text-epic" },
+            { id: "p3-rare", name: "Productivity 3 (Rare)", quality: 0, prod: 12.0, style: "text-rare" },
+            { id: "p3-uncommon", name: "Productivity 3 (Uncommon)", quality: 0, prod: 11.0, style: "text-uncommon" },
+            { id: "p3-normal", name: "Productivity 3 (Normal)", quality: 0, prod: 10.0, style: "text-normal" },
+
+            // Productivity 1 & 2
+            { id: "p2-normal", name: "Productivity 2 (Normal)", quality: 0, prod: 6.0, style: "text-normal" },
+            { id: "p1-normal", name: "Productivity 1 (Normal)", quality: 0, prod: 4.0, style: "text-normal" }
+        ];
+
+        // Elements
+        const itemsLoading = document.getElementById("items-loading");
+        const itemsGrid = document.getElementById("items-grid");
+        const itemSearch = document.getElementById("item-search");
+        const btnSimulate = document.getElementById("btn-simulate");
+        const simRunning = document.getElementById("sim-running");
+        const tabButtons = document.querySelectorAll(".tab-btn");
+
+        // Selected Item Card Elements
+        const selectedItemCard = document.getElementById("selected-item-card");
+        const selectedItemName = document.getElementById("selected-item-name");
+        const selectedItemType = document.getElementById("selected-item-type");
+        const selectedItemIconWrapper = document.getElementById("selected-item-icon-wrapper");
+        const craftingSection = document.getElementById("crafting-section");
+        const craftingIngredients = document.getElementById("crafting-ingredients");
+        const recyclingOutputs = document.getElementById("recycling-outputs");
+
+        // Advanced Configuration Elements
+        const paramMachine = document.getElementById("param-machine");
+        const customMachineSlotsField = document.getElementById("custom-machine-slots-field");
+        const customSlots = document.getElementById("custom-slots");
+        const paramProd = document.getElementById("param-prod");
+        const paramProdText = document.getElementById("param-prod-text");
+        const prodVal = document.getElementById("prod-val");
+        const assemblerSlotsContainer = document.getElementById("assembler-slots-container");
+        const statsCraftQuality = document.getElementById("stats-craft-quality");
+        const statsCraftProd = document.getElementById("stats-craft-prod");
+        const rawResourceInfo = document.getElementById("raw-resource-info");
+        const assemblerSettingsPanel = document.getElementById("assembler-settings-panel");
+
+        const recyclerSlotsContainer = document.getElementById("recycler-slots-container");
+        const statsRecycleQuality = document.getElementById("stats-recycle-quality");
+
+        const paramCount = document.getElementById("param-count");
+
+        // Results Elements
+        const resultsPanel = document.getElementById("results-panel");
+        const resLegendaryCount = document.getElementById("res-legendary-count");
+        const resYieldRate = document.getElementById("res-yield-rate");
+        const resIterations = document.getElementById("res-iterations");
+        const stackedBarsList = document.getElementById("stacked-bars-list");
+        const detailsTableBody = document.getElementById("details-table-body");
+
+        // Dynamic slot rendering helper
+        function renderSlots(container, count, allowProd, onChange) {
+            container.innerHTML = "";
+            for (let i = 0; i < count; i++) {
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = `
+                    <span style="font-size: 11px; display: block; margin-bottom: 2px;">Slot ${i+1}</span>
+                    <select class="button slot-select" style="width: 100%; margin-bottom: 0;">
+                        ${MODULES.map(m => {
+                            // Filter out productivity modules if not allowed (e.g. in recyclers)
+                            if (!allowProd && m.prod > 0) return "";
+                            const selected = m.id === "q3-legendary" ? "selected" : "";
+                            return `<option value="${m.id}" class="${m.style || ''}" ${selected}>${m.name}</option>`;
+                        }).join("")}
+                    </select>
+                `;
+                const select = wrapper.querySelector("select");
+                select.addEventListener("change", onChange);
+                container.appendChild(wrapper);
+            }
+        }
+
+        // Calculate and update stats
+        function updateStats() {
+            // Assembler Stats
+            const machineKey = paramMachine.value;
+            let slotsCount = 4;
+
+            if (machineKey === "custom") {
+                customMachineSlotsField.style.display = "block";
+                slotsCount = parseInt(customSlots.value) || 0;
+            } else {
+                customMachineSlotsField.style.display = "none";
+                const spec = MACHINES[machineKey];
+                slotsCount = spec.slots;
+            }
+
+            // Base productivity from the always-visible slider
+            let baseProd = (parseFloat(paramProd.value) || 0.0) / 100.0;
+
+            // If slots count changed, re-render assembler slots
+            const currentAssemblerSlots = assemblerSlotsContainer.querySelectorAll("select").length;
+            if (currentAssemblerSlots !== slotsCount) {
+                renderSlots(assemblerSlotsContainer, slotsCount, true, updateStats);
+            }
+
+            // Sum modules values
+            let craftQualitySum = 0.0;
+            let craftProdSum = 0.0;
+
+            assemblerSlotsContainer.querySelectorAll("select").forEach(sel => {
+                const mod = MODULES.find(m => m.id === sel.value);
+                if (mod) {
+                    craftQualitySum += mod.quality;
+                    craftProdSum += mod.prod;
+                }
+            });
+
+            const finalCraftQuality = craftQualitySum;
+            let finalCraftProd = baseProd + (craftProdSum / 100.0);
+            if (finalCraftProd > 3.0) {
+                finalCraftProd = 3.0;
+            }
+
+            statsCraftQuality.innerText = finalCraftQuality.toFixed(1) + "%";
+            statsCraftProd.innerText = "+" + (finalCraftProd * 100.0).toFixed(0) + "%";
+
+            // Recycler Stats
+            let recyclerQualitySum = 0.0;
+            recyclerSlotsContainer.querySelectorAll("select").forEach(sel => {
+                const mod = MODULES.find(m => m.id === sel.value);
+                if (mod) {
+                    recyclerQualitySum += mod.quality;
+                }
+            });
+
+            statsRecycleQuality.innerText = recyclerQualitySum.toFixed(1) + "%";
+
+            return {
+                base_chance: finalCraftQuality / 100.0,
+                recycler_chance: recyclerQualitySum / 100.0,
+                productivity_bonus: finalCraftProd
+            };
+        }
+
+        // Initialize Machine Change Listener
+        paramMachine.addEventListener("change", () => {
+            const machineKey = paramMachine.value;
+            if (machineKey !== "custom") {
+                const spec = MACHINES[machineKey];
+                paramProd.value = spec.baseProd;
+                paramProdText.value = spec.baseProd;
+                prodVal.innerText = spec.baseProd + "%";
+            }
+            updateStats();
+        });
+        customSlots.addEventListener("input", updateStats);
+
+        // Recycler always has 4 slots
+        renderSlots(recyclerSlotsContainer, 4, false, updateStats);
+
+        // Slider Sync Helper
+        function setupSliderSync(slider, textInput, valueDisplay) {
+            function update(val) {
+                slider.value = val;
+                textInput.value = val;
+                if (valueDisplay) {
+                    valueDisplay.innerText = parseFloat(val).toFixed(0) + "%";
+                }
+                updateStats();
+            }
+            slider.addEventListener("input", (e) => update(e.target.value));
+            textInput.addEventListener("change", (e) => {
+                let val = parseFloat(e.target.value);
+                if (isNaN(val)) val = parseFloat(slider.value);
+                val = Math.max(parseFloat(slider.min), Math.min(parseFloat(slider.max), val));
+                update(val);
+            });
+        }
+        setupSliderSync(paramProd, paramProdText, prodVal);
+
+        // Load Items Catalog
+        async function fetchItems() {
+            try {
+                const res = await fetch("/api/items");
+                itemsCatalog = await res.json();
+                itemsLoading.style.display = "none";
+                renderItems(itemsCatalog);
+            } catch (err) {
+                console.error("Failed to load catalog:", err);
+                itemsLoading.innerHTML = `<div style="color: #eb5c5f; font-weight: bold;">Error loading catalog. Try refreshing.</div>`;
+            }
+        }
+
+        // Render Items Grid
+        function renderItems(items) {
+            itemsGrid.innerHTML = "";
+            
+            // Filter by active tab
+            const filtered = items.filter(item => {
+                if (activeTabGroup === "all") return true;
+                return item.group === activeTabGroup;
+            });
+
+            filtered.forEach(item => {
+                const btn = document.createElement("button");
+                btn.className = "item-btn";
+                btn.title = item.name;
+                btn.dataset.id = item.id;
+                
+                btn.innerHTML = `
+                    <div class="item-icon-wrapper">
+                        <img src="${item.icon_url}" class="item-icon" alt="${item.name}" onload="this.style.display='block'; this.nextElementSibling.style.display='none';" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" style="display:none;">
+                        <div class="item-icon-fallback">${item.id.substring(0, 3).toUpperCase()}</div>
+                    </div>
+                `;
+
+                btn.addEventListener("click", () => selectItem(item));
+                itemsGrid.appendChild(btn);
+            });
+        }
+
+        // Tab click behavior
+        tabButtons.forEach(btn => {
+            btn.addEventListener("click", (e) => {
+                tabButtons.forEach(b => b.classList.remove("active"));
+                e.target.classList.add("active");
+                activeTabGroup = e.target.dataset.group;
+                applyFilterAndSearch();
+            });
+        });
+
+        // Search Filter
+        itemSearch.addEventListener("input", applyFilterAndSearch);
+
+        function applyFilterAndSearch() {
+            const query = itemSearch.value.toLowerCase();
+            const matched = itemsCatalog.filter(item => {
+                const matchesTab = activeTabGroup === "all" || item.group === activeTabGroup;
+                const matchesSearch = item.name.toLowerCase().includes(query) || item.id.toLowerCase().includes(query);
+                return matchesTab && matchesSearch;
+            });
+            renderItems(matched);
+        }
+
+        // Select Item
+        function selectItem(item) {
+            selectedItem = item;
+            
+            // Highlight in grid
+            document.querySelectorAll(".item-btn").forEach(btn => {
+                if (btn.dataset.id === item.id) {
+                    btn.classList.add("active");
+                } else {
+                    btn.classList.remove("active");
+                }
+            });
+
+            // Populate Card
+            selectedItemName.innerText = item.name;
+            selectedItemType.innerText = item.is_raw ? "Raw Resource (Self-Recycling)" : "Crafted Item";
+            
+            // Toggle settings panel visibility for raw materials
+            if (item.is_raw) {
+                assemblerSettingsPanel.style.display = "none";
+                rawResourceInfo.style.display = "block";
+            } else {
+                assemblerSettingsPanel.style.display = "block";
+                rawResourceInfo.style.display = "none";
+            }
+
+            // Icon
+            selectedItemIconWrapper.innerHTML = `
+                <img src="${item.icon_url}" class="item-icon" alt="${item.name}" onload="this.style.display='block'; this.nextElementSibling.style.display='none';" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" style="display:none;">
+                <div class="item-icon-fallback" style="font-size: 16px;">${item.id.substring(0, 3).toUpperCase()}</div>
+            `;
+
+            // Crafting ingredients
+            if (item.is_raw) {
+                craftingSection.style.display = "none";
+            } else {
+                craftingSection.style.display = "block";
+                craftingIngredients.innerHTML = item.crafting_ingredients.map(ing => `
+                    <div class="recipe-item">
+                        <div class="item-icon-wrapper" style="width: 24px; height: 24px;">
+                            <img src="https://wiki.factorio.com/images/${getWikiName(ing.id)}.png" class="item-icon" onload="this.style.display='block'; this.nextElementSibling.style.display='none';" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" style="display:none;">
+                            <div class="item-icon-fallback" style="font-size: 7px; border-radius: 1px;">${ing.id.substring(0,2).toUpperCase()}</div>
+                        </div>
+                        <span class="recipe-amount">${ing.amount}x</span>
+                        <span class="recipe-name">${ing.name}</span>
+                    </div>
+                `).join("");
+            }
+
+            // Recycling outputs
+            recyclingOutputs.innerHTML = item.recycling_outputs.map(out => `
+                <div class="recipe-item">
+                    <div class="item-icon-wrapper" style="width: 24px; height: 24px;">
+                        <img src="https://wiki.factorio.com/images/${getWikiName(out.id)}.png" class="item-icon" onload="this.style.display='block'; this.nextElementSibling.style.display='none';" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" style="display:none;">
+                        <div class="item-icon-fallback" style="font-size: 7px; border-radius: 1px;">${out.id.substring(0,2).toUpperCase()}</div>
+                    </div>
+                    <span class="recipe-amount">${out.amount}x</span>
+                    <span class="recipe-name">${out.name}</span>
+                </div>
+            `).join("");
+
+            selectedItemCard.style.display = "block";
+
+            // Enable simulate button
+            btnSimulate.classList.remove("disabled");
+            btnSimulate.removeAttribute("disabled");
+        }
+
+        // Helper to format wiki image names
+        function getWikiName(id) {
+            if (id === "uranium-235") return "Uranium-235";
+            if (id === "uranium-238") return "Uranium-238";
+            const words = id.split("-");
+            return words[0].charAt(0).toUpperCase() + words[0].slice(1) + words.slice(1).map(w => "_" + w).join("");
+        }
+
+        // Run Simulation
+        btnSimulate.addEventListener("click", async () => {
+            if (!selectedItem) return;
+
+            const numItems = parseInt(paramCount.value);
+            if (isNaN(numItems) || numItems <= 0) {
+                alert("Please enter a valid initial item quantity.");
+                return;
+            }
+
+            const yieldChance = 0.25;
+            const yieldMode = document.querySelector('input[name="yield-mode"]:checked').value;
+            const deterministicYield = yieldMode === "deterministic";
+
+            // Calculate module configurations
+            const stats = updateStats();
+
+            simRunning.style.display = "flex";
+
+            try {
+                const response = await fetch("/api/simulate", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        item_id: selectedItem.id,
+                        num_items: numItems,
+                        base_chance: stats.base_chance,
+                        recycler_chance: stats.recycler_chance,
+                        productivity_bonus: stats.productivity_bonus,
+                        yield_chance: yieldChance,
+                        deterministic_yield: deterministicYield
+                    })
+                });
+
+                const data = await response.json();
+                simRunning.style.display = "none";
+
+                if (data.error) {
+                    alert("Error: " + data.error);
+                    return;
+                }
+
+                displayResults(data, numItems);
+            } catch (err) {
+                console.error("Simulation error:", err);
+                simRunning.style.display = "none";
+                alert("Failed to run simulation. Check console.");
+            }
+        });
+
+        // Display results
+        function displayResults(data, initialCount) {
+            resultsPanel.style.display = "block";
+
+            // Populate summary metrics
+            resLegendaryCount.innerText = data.total_legendary.toLocaleString();
+            const rate = (data.total_legendary / initialCount) * 100.0;
+            resYieldRate.innerText = rate.toFixed(2) + "%";
+            resIterations.innerText = (data.history.length - 1).toString();
+
+            // Populate stacked bar charts
+            stackedBarsList.innerHTML = "";
+            detailsTableBody.innerHTML = "";
+
+            data.history.forEach(step => {
+                const total = Object.values(step.items).reduce((a, b) => a + b, 0);
+                
+                // Add table row
+                const tr = document.createElement("tr");
+                tr.style.borderBottom = "1px solid #2a2a2a";
+                tr.innerHTML = `
+                    <td style="padding: 6px; font-weight: bold; background-color: #3b3a3b;">Iteration ${step.iteration}</td>
+                    <td style="padding: 6px;">${(step.items.NORMAL || 0).toLocaleString()}</td>
+                    <td style="padding: 6px;" class="text-uncommon">${(step.items.UNCOMMON || 0).toLocaleString()}</td>
+                    <td style="padding: 6px;" class="text-rare">${(step.items.RARE || 0).toLocaleString()}</td>
+                    <td style="padding: 6px;" class="text-epic">${(step.items.EPIC || 0).toLocaleString()}</td>
+                    <td style="padding: 6px;" class="text-legendary">${(step.items.LEGENDARY || 0).toLocaleString()}</td>
+                    <td style="padding: 6px; font-weight: bold;">${total.toLocaleString()}</td>
+                `;
+                detailsTableBody.appendChild(tr);
+
+                // Add stacked bar chart (skip if total is 0)
+                if (total > 0) {
+                    const rowContainer = document.createElement("div");
+                    rowContainer.style.marginBottom = "12px";
+                    rowContainer.innerHTML = `
+                        <div style="font-size: 11px; font-weight: bold; display: flex; justify-content: space-between;">
+                            <span>Iteration ${step.iteration}</span>
+                            <span>Total items: ${total.toLocaleString()}</span>
+                        </div>
+                    `;
+
+                    const bar = document.createElement("div");
+                    bar.className = "stacked-bar-container";
+
+                    const qualities = ["NORMAL", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"];
+                    const classes = ["color-normal", "color-uncommon", "color-rare", "color-epic", "color-legendary"];
+                    
+                    qualities.forEach((q, idx) => {
+                        const count = step.items[q] || 0;
+                        if (count > 0) {
+                            const pct = (count / total) * 100.0;
+                            const seg = document.createElement("div");
+                            seg.className = `quality-segment ${classes[idx]}`;
+                            seg.style.width = pct + "%";
+                            seg.setAttribute("data-tooltip", `${q.charAt(0) + q.slice(1).toLowerCase()}: ${count.toLocaleString()} (${pct.toFixed(1)}%)`);
+                            bar.appendChild(seg);
+                        }
+                    });
+                    
+                    rowContainer.appendChild(bar);
+                    stackedBarsList.appendChild(rowContainer);
+                }
+            });
+
+            // Smooth scroll to results
+            resultsPanel.scrollIntoView({ behavior: "smooth" });
+        }
+
+        // Initialize Stats calculation on load
+        updateStats();
+
+        // Initialize App
+        fetchItems();
+
+        // Autoplay logic if query param is set
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('autoplay') === 'true') {
+            const checkLoad = setInterval(() => {
+                if (itemsCatalog.length > 0) {
+                    clearInterval(checkLoad);
+                    const circuit = itemsCatalog.find(i => i.id === 'electronic-circuit');
+                    if (circuit) {
+                        selectItem(circuit);
+                        setTimeout(() => {
+                            btnSimulate.click();
+                        }, 500);
+                    }
+                }
+            }, 100);
+        }
+    </script>
 </body>
 
 </html>
